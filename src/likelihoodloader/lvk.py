@@ -117,6 +117,25 @@ def read_meta_data_from_posterior(
     return d["meta_data"]["meta_data"]  # type: ignore[no-any-return]
 
 
+def _config_scalar(config: dict[str, Any], key: str) -> Any:
+    v = config[key]
+    if isinstance(v, (list, tuple, np.ndarray)) and len(v) == 1:
+        return v[0]
+    return v
+
+
+def _config_bool(
+    config: dict[str, Any], key: str, *, default: bool = False
+) -> bool:
+    if key not in config:
+        return default
+    v = _config_scalar(config, key)
+    if isinstance(v, (bool, np.bool_)):
+        return bool(v)
+    s = str(v).strip().lower()
+    return s in ("true", "1", "yes")
+
+
 def read_frequency_cuts_from_posterior(
     posterior_path: str | os.PathLike,
     posterior_dict: dict[str, Any] | None = None,
@@ -294,13 +313,17 @@ def build_likelihood(
     jitter_time = bool(config["jitter_time"][0])
     reference_frame = config["reference_frame"][0]
     time_reference = config["time_reference"][0]
+    distance_marginalization = _config_bool(
+        config, "distance_marginalization", default=False
+    )
     return bilby.gw.GravitationalWaveTransient(
         interferometers=interferometers,
         waveform_generator=waveform_generator,
         jitter_time=jitter_time,
         time_marginalization=False,
         phase_marginalization=False,
-        distance_marginalization=False,
+        distance_marginalization=distance_marginalization,
+        distance_marginalization_lookup_table=None,
         priors=priors,
         reference_frame=reference_frame,
         time_reference=time_reference,
