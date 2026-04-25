@@ -50,9 +50,26 @@ def load_posterior_dict(posterior_path: str | os.PathLike) -> dict[str, Any]:
     return _choose_priority_waveform(root)
 
 
+def _select_strain_channel(path: str) -> str:
+    """Pick the strain series channel, not the first GWF table (e.g. DQ mask).
+
+    O4 GWOSC L1 files list ``DQMASK`` and ``INJMASK`` before ``STRAIN``; using
+    ``[0]`` loads integer masks and ``ResampleREAL8TimeSeries`` then fails.
+    """
+    channels = frtools.get_channels(path)
+    for ch in channels:
+        if "STRAIN" in ch:
+            return ch
+    if len(channels) == 1:
+        return channels[0]
+    raise ValueError(
+        f"No channel containing 'STRAIN' in {path!r}; got {list(channels)}"
+    )
+
+
 def read_gwf_file(path: str | os.PathLike) -> TimeSeries:
     path = os.fspath(path)
-    channel = frtools.get_channels(path)[0]
+    channel = _select_strain_channel(path)
     return TimeSeries.read(path, format="gwf", channel=channel)
 
 
